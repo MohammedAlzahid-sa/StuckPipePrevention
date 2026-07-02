@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SP PREVENT — AI Stuck Pipe Prevention</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0e14;--bg2:#0b111b;--card:#151a21;--card2:#1a2029;
+  --border:#252b36;--green:#00e676;--green2:#00ff88;--green-bg:rgba(0,230,118,.12);
+  --yellow:#ffc107;--yellow-bg:rgba(255,193,7,.15);
+  --red:#ff5252;--red-bg:rgba(255,82,82,.15);
+  --text:#f0f4f8;--dim:#8b9cb3;--muted:#5a6a7e;--r:8px;
+}
+html{font-size:13px}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* HEADER */
+.hdr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:10px 20px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;background:linear-gradient(135deg,#0d2818,var(--card));border:1px solid var(--green);border-radius:8px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 12px rgba(0,230,118,.3)}
+.logo svg{width:22px;height:22px}
+.brand h1{font-size:1.35rem;font-weight:800;letter-spacing:.08em}
+.brand p{font-size:.68rem;color:var(--dim)}
+.nav{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+.nav-btn{display:flex;align-items:center;gap:6px;padding:8px 16px;font-size:.75rem;font-weight:600;color:var(--dim);background:transparent;border:1px solid transparent;border-radius:6px;cursor:pointer;transition:.2s}
+.nav-btn:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.nav-btn.active{color:#fff;background:#00c853;border-color:var(--green);box-shadow:0 0 14px rgba(0,230,118,.25)}
+.nav-btn svg{width:14px;height:14px}
+.hdr-r{display:flex;align-items:center;gap:14px}
+.pill{display:flex;align-items:center;gap:6px;font-size:.68rem;font-weight:700;color:var(--green2);text-transform:uppercase}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green2);box-shadow:0 0 8px var(--green2);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.4}}
+.clock{text-align:right}.clock .t{font-size:1rem;font-weight:700;font-variant-numeric:tabular-nums}
+.clock .d{font-size:.65rem;color:var(--dim)}
+.user{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;background:var(--card);border:1px solid var(--border);border-radius:20px}
+.av{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#00c853,#0a2818);border:1.5px solid var(--green);display:flex;align-items:center;justify-content:center;font-size:.68rem;font-weight:700;color:var(--green2)}
+.user small{font-size:.65rem;color:var(--dim);display:block}.user strong{font-size:.75rem}
+
+/* TABS */
+.tab-panel{display:none;padding:12px 20px 50px;max-width:1920px;margin:0 auto}
+.tab-panel.active{display:block}
+
+/* GRID */
+.grid3{display:grid;grid-template-columns:270px 1fr 300px;gap:12px}
+.col{display:flex;flex-direction:column;gap:12px}
+
+/* CARD */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;transition:.2s}
+.card:hover{border-color:#353d4a}
+.ch{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border);background:rgba(0,0,0,.25)}
+.ch svg{width:14px;height:14px;color:var(--green);opacity:.7}
+.ct{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.cb{padding:12px}
+
+/* GAUGE */
+.gauge-row{display:flex;align-items:flex-start;gap:10px}
+.gauge-main{flex:1;text-align:center}
+.gauge-svg{width:100%;max-width:170px;display:block;margin:0 auto}
+.arc-bg{fill:none;stroke:#252b36;stroke-width:11;stroke-linecap:round}
+.arc-fill{fill:none;stroke-width:11;stroke-linecap:round;transition:stroke .4s,stroke-dashoffset .6s}
+.gv{font-size:2rem;font-weight:800;fill:var(--text)}
+.gs{font-size:.68rem;fill:var(--dim)}
+.gl{font-size:.72rem;font-weight:800;letter-spacing:.1em}
+.leg-side{display:flex;flex-direction:column;gap:5px;font-size:.6rem;color:var(--muted);padding-top:20px}
+.leg-side span{display:flex;align-items:center;gap:4px}
+.sq{width:9px;height:9px;border-radius:2px}
+.spark{width:100%;height:28px;margin-top:8px}
+.trend-lbl{font-size:.65rem;color:var(--dim);text-align:center;margin-top:4px}
+
+/* ALERTS */
+.al-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:5px;font-size:.72rem}
+.al-row:hover{background:rgba(255,255,255,.03)}
+.al-ico{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.6rem;font-weight:700}
+.al-ico.g{background:var(--green-bg);color:var(--green2);border:1px solid rgba(0,230,118,.3)}
+.al-ico.y{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(255,193,7,.35)}
+.al-ico.r{background:var(--red-bg);color:var(--red);border:1px solid rgba(255,82,82,.35)}
+.al-ico.blink{animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.5}}
+.al-n{flex:1;font-weight:600}
+.al-s{font-size:.65rem}
+.al-t{font-size:.6rem;color:var(--muted)}
+
+/* DRILL STRING OVERVIEW */
+.ds-wrap{display:flex;gap:12px;align-items:stretch}
+.ds-visual{flex-shrink:0;width:78px;background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:6px;padding:6px 4px;display:flex;align-items:center;justify-content:center}
+.ds-visual svg{width:100%;height:auto;max-height:260px;display:block;filter:drop-shadow(0 0 8px rgba(0,230,118,.08))}
+.ds-panel{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ds-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;font-size:.65rem;font-weight:700;width:fit-content}
+.ds-badge.drill{background:var(--green-bg);color:var(--green2);border:1px solid rgba(0,230,118,.35)}
+.ds-badge.rotate{background:rgba(0,180,255,.1);color:#4dd0e1;border:1px solid rgba(77,208,225,.35)}
+.ds-badge.conn{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(255,193,7,.35)}
+.ds-badge.ream{background:rgba(255,152,0,.12);color:#ffab40;border:1px solid rgba(255,171,64,.35)}
+.ds-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.ds-stats{font-size:.7rem;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:6px;padding:4px 8px}
+.ds-stats div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(37,43,54,.6)}
+.ds-stats div:last-child{border:none}
+.ds-stats .k{color:var(--dim)}
+.ds-stats .v{font-weight:700;font-variant-numeric:tabular-nums}
+.ds-stats .v.ok{color:var(--green2)}
+.ds-stats .v.warn{color:var(--yellow)}
+.ds-stats .v.risk{color:var(--red)}
+.ds-ind{display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:.58rem}
+.ds-ind div{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:4px;padding:4px 6px}
+.ds-ind .k{color:var(--muted);font-size:.55rem;text-transform:uppercase}
+.ds-ind .v{font-weight:600;margin-top:1px;color:var(--green2)}
+
+/* WELL SCHEMATIC */
+.sch-wrap{position:relative}
+.sch-ctrl{position:absolute;top:6px;right:6px;display:flex;gap:4px;z-index:2}
+.sch-btn{width:24px;height:24px;background:rgba(10,14,20,.9);border:1px solid var(--border);border-radius:4px;color:var(--dim);font-size:.6rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sch-info{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;font-size:.65rem}
+.sch-info div{background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:5px;padding:6px 8px}
+.sch-info .k{color:var(--muted);font-size:.58rem;text-transform:uppercase}
+.sch-info .v{font-weight:700;margin-top:2px}
+.sch-leg{display:flex;gap:12px;margin-top:6px;font-size:.6rem;color:var(--dim)}
+.sch-leg i{display:inline-block;width:16px;height:6px;border-radius:2px;margin-right:4px}
+
+/* CHART */
+.chart{width:100%;height:140px;display:block}
+
+/* PARAMS */
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pc{padding:7px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px;transition:.15s}
+.pc:hover{border-color:#353d4a}
+.pc .pl{font-size:.55rem;color:var(--muted);text-transform:uppercase}
+.pc .pv{font-size:.88rem;font-weight:800;font-variant-numeric:tabular-nums}
+.pc .pu{font-size:.58rem;color:var(--dim)}
+.pc svg.spark{height:16px;width:100%;margin-top:3px;display:block}
+
+/* DIAGNOSIS */
+.conf-pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;background:var(--green-bg);border:1px solid rgba(0,230,118,.35);border-radius:20px;font-size:.68rem;color:var(--green2);margin-bottom:10px}
+.diag-flex{display:flex;gap:12px}
+.diag-l{flex:1}
+.mech-hl{font-size:.88rem;font-weight:800;color:var(--yellow);margin:4px 0 10px;text-shadow:0 0 10px rgba(255,193,7,.2)}
+.rank-row{display:flex;align-items:center;gap:6px;font-size:.65rem;margin-bottom:4px}
+.rank-n{width:130px;color:var(--dim);flex-shrink:0}
+.rank-bar{flex:1;height:4px;background:#252b36;border-radius:2px;overflow:hidden}
+.rank-bar i{display:block;height:100%;border-radius:2px;transition:width .5s}
+.rank-p{width:30px;text-align:right;color:var(--muted)}
+
+/* RECS compact */
+.rc{padding:8px 10px;background:rgba(0,0,0,.25);border:1px solid var(--border);border-left:3px solid var(--green);border-radius:0 6px 6px 0;margin-bottom:6px;font-size:.72rem}
+.rc strong{color:var(--green2);display:block;margin-bottom:2px}
+.rc span{color:var(--dim);line-height:1.35}
+
+/* FOOTER */
+.ftr{position:fixed;bottom:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:7px 20px;background:var(--bg2);border-top:1px solid var(--border);font-size:.63rem}
+.ftr-l,.ftr-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.ftr .k{color:var(--muted)}.ftr .v{font-weight:600}
+.ftr .ok{color:var(--green2)}
+.sep{color:var(--border);margin:0 3px}
+
+/* RISK ANALYSIS TAB */
+.ra-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.mech-card .risk-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.6rem;font-weight:700;text-transform:uppercase;margin-left:8px}
+.mech-card .prob{font-size:1.4rem;font-weight:800;margin:8px 0}
+.mech-card ul{font-size:.68rem;color:var(--dim);padding-left:14px;line-height:1.5}
+.mech-card .expl{font-size:.68rem;color:var(--dim);margin:8px 0;font-style:italic;line-height:1.4}
+.mini-chart{width:100%;height:50px;display:block;margin-top:8px}
+.fusion{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:12px}
+.fusion-col h4{font-size:.68rem;color:var(--green2);margin-bottom:6px;text-transform:uppercase}
+.fusion-col ul{font-size:.68rem;color:var(--dim);padding-left:14px;line-height:1.6}
+.rank-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:.72rem}
+.rank-table th{text-align:left;padding:8px;background:rgba(0,0,0,.3);color:var(--dim);font-size:.65rem;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.rank-table td{padding:8px;border-bottom:1px solid rgba(37,43,54,.6)}
+.rank-table tr:hover td{background:rgba(255,255,255,.02)}
+
+/* RECOMMENDATIONS TAB */
+.ctrl-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:var(--r)}
+.ctrl-bar button{padding:8px 16px;font-size:.72rem;font-weight:600;border-radius:6px;cursor:pointer;border:1px solid var(--border);background:var(--card2);color:var(--text);transition:.2s}
+.ctrl-bar button:hover{border-color:var(--green);color:var(--green2)}
+.ctrl-bar button.primary{background:var(--green-bg);border-color:var(--green);color:var(--green2)}
+.ctrl-bar select{padding:8px 12px;font-size:.72rem;background:var(--card2);border:1px solid var(--border);border-radius:6px;color:var(--text)}
+.active-panel{padding:14px;background:linear-gradient(135deg,rgba(0,230,118,.08),rgba(0,0,0,.2));border:1px solid rgba(0,230,118,.35);border-radius:var(--r);margin-bottom:14px}
+.active-panel h3{font-size:.85rem;color:var(--green2);margin-bottom:6px}
+.active-panel .reason{font-size:.72rem;color:var(--dim);line-height:1.4}
+.active-panel .prio{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:10px;font-size:.65rem;font-weight:700}
+.rec-section{margin-bottom:16px}
+.rec-section h3{font-size:.78rem;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.rec-card{padding:10px;background:var(--card);border:1px solid var(--border);border-radius:6px;font-size:.7rem;transition:.15s}
+.rec-card:hover{border-color:#353d4a}
+.rec-card h4{font-size:.78rem;margin-bottom:4px;color:var(--text)}
+.rec-card p{color:var(--dim);line-height:1.35;margin-bottom:6px}
+.rec-card .why{font-size:.65rem;color:var(--muted);font-style:italic;margin-bottom:6px}
+.rec-meta{display:flex;gap:6px;flex-wrap:wrap}
+.tag{padding:2px 8px;border-radius:10px;font-size:.58rem;font-weight:700}
+.tag.high{background:var(--red-bg);color:var(--red)}
+.tag.med{background:var(--yellow-bg);color:var(--yellow)}
+.tag.low{background:var(--green-bg);color:var(--green2)}
+.tag.crit{background:var(--red-bg);color:#fff}
+.tag.stat{background:rgba(255,255,255,.06);color:var(--dim)}
+
+@media(max-width:1200px){.grid3{grid-template-columns:1fr 1fr}.grid3 .col-r{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}.ra-grid{grid-template-columns:1fr}.fusion{grid-template-columns:1fr}}
+@media(max-width:768px){.grid3,.grid3 .col-r{grid-template-columns:1fr}.hdr{grid-template-columns:1fr}.pgrid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2L4 6.5v5.5c0 5.2 3.4 10.1 8 11.5 4.6-1.4 8-6.3 8-11.5V6.5L12 2z" stroke="#00e676" stroke-width="1.2" fill="rgba(0,230,118,.08)"/><path d="M12 8v8M9 11h6" stroke="#00e676" stroke-width="1.2" stroke-linecap="round"/></svg></div>
+    <div><h1>SP PREVENT</h1><p>AI Stuck Pipe Prevention</p></div>
+  </div>
+  <nav class="nav" id="mainNav">
+    <button class="nav-btn active" data-tab="overview"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>Overview</button>
+    <button class="nav-btn" data-tab="risk"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 1l7 13H1z"/></svg>Risk Analysis</button>
+    <button class="nav-btn" data-tab="recs"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M8 5v4l2 1"/></svg>Recommendations</button>
+  </nav>
+  <div class="hdr-r">
+    <div class="pill"><span class="dot"></span>RTOC Connected</div>
+    <div class="clock"><div class="t" id="clkT">--:--</div><div class="d" id="clkD">---</div></div>
+    <div class="user"><div class="av">MA</div><div><strong>Drilling Foreman</strong><small>Role</small></div></div>
+  </div>
+</header>
+
+<!-- TAB 1: OVERVIEW -->
+<section class="tab-panel active" id="tab-overview">
+<div class="grid3">
+  <div class="col">
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/></svg><span class="ct">Stuck Pipe Risk Index</span></div>
+      <div class="cb">
+        <div class="gauge-row">
+          <div class="gauge-main">
+            <svg class="gauge-svg" viewBox="0 0 200 120" id="gaugeSvg">
+              <path class="arc-bg" d="M25 100 A 75 75 0 0 1 175 100" fill="none"/>
+              <path class="arc-fill" id="gaugeArc" d="M25 100 A 75 75 0 0 1 175 100" fill="none" stroke-dasharray="236" stroke-dashoffset="236"/>
+              <text class="gv" id="gaugeVal" x="100" y="78" text-anchor="middle">--</text>
+              <text class="gs" x="100" y="92" text-anchor="middle">/ 100</text>
+              <text class="gl" id="gaugeLbl" x="100" y="110" text-anchor="middle">--</text>
+            </svg>
+          </div>
+          <div class="leg-side">
+            <span><i class="sq" style="background:var(--green)"></i>0–30 Low</span>
+            <span><i class="sq" style="background:var(--yellow)"></i>31–60 Mod</span>
+            <span><i class="sq" style="background:var(--red)"></i>61–100 High</span>
+          </div>
+        </div>
+        <div class="trend-lbl">Trend: <span id="riskTrend">Steady</span></div>
+        <svg class="spark" id="riskSpark" viewBox="0 0 200 28" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 1l1.5 4.5H14l-3.7 2.7 1.4 4.3L8 10l-3.7 2.5 1.4-4.3L2 5.5h4.5z"/></svg><span class="ct">Early Warning Alerts</span></div>
+      <div class="cb" id="alertList"></div>
+    </div>
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><line x1="8" y1="1" x2="8" y2="15"/></svg><span class="ct">Drill String Overview</span></div>
+      <div class="cb">
+        <div class="ds-wrap">
+          <div class="ds-visual"><svg viewBox="0 0 72 260" id="bhaSvg" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <div class="ds-panel">
+            <div class="ds-badge drill" id="dsBadge">Drilling Ahead</div>
+            <div class="ds-stats" id="dsStats"></div>
+            <div class="ds-ind" id="dsIndicators"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="6" y="1" width="4" height="14"/></svg><span class="ct">Live Well Schematic &amp; Formation Risk</span></div>
+      <div class="cb sch-wrap">
+        <div class="sch-ctrl"><button class="sch-btn">3D</button><button class="sch-btn">+</button><button class="sch-btn">−</button></div>
+        <svg width="100%" height="380" viewBox="0 0 520 380" id="wellSvg"></svg>
+        <div class="sch-info" id="schInfo"></div>
+        <div class="sch-leg">
+          <span><i style="background:var(--red)"></i>High</span>
+          <span><i style="background:var(--yellow)"></i>Moderate</span>
+          <span><i style="background:var(--green)"></i>Low</span>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><polyline points="1,12 5,7 8,9 12,4 15,6"/></svg><span class="ct">Risk Trend — Last 2 Min</span></div>
+      <div class="cb"><svg class="chart" id="riskChart" viewBox="0 0 500 140" preserveAspectRatio="none"></svg></div>
+    </div>
+  </div>
+
+  <div class="col col-r">
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1" y="1" width="6" height="6"/><rect x="9" y="1" width="6" height="6"/><rect x="1" y="9" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/></svg><span class="ct">Key Drilling Parameters</span></div>
+      <div class="cb"><div class="pgrid" id="paramGrid"></div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/></svg><span class="ct">AI Diagnosis</span></div>
+      <div class="cb">
+        <div class="conf-pill">AI Model Confidence: <span id="aiConf">--</span>%</div>
+        <div class="diag-flex">
+          <div class="diag-l">
+            <div style="font-size:.65rem;color:var(--dim)">Most Likely Mechanism</div>
+            <div class="mech-hl" id="domMech">--</div>
+            <div style="font-size:.62rem;color:var(--muted);text-transform:uppercase;margin-bottom:6px">Mechanism Ranking</div>
+            <div id="mechRanks"></div>
+          </div>
+          <svg width="72" height="72" viewBox="0 0 72 72" id="probDonut"></svg>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M8 1l2 4h4l-3 3 1 4-4-2-4 2 1-4-3-3h4z"/></svg><span class="ct">Current Recommendations</span></div>
+      <div class="cb" id="topRecs"></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- TAB 2: RISK ANALYSIS -->
+<section class="tab-panel" id="tab-risk">
+  <div class="ra-grid" id="raCards"></div>
+  <div class="card" style="margin-top:12px">
+    <div class="ch"><span class="ct">Physics + AI Fusion Model</span></div>
+    <div class="cb">
+      <div class="fusion">
+        <div class="fusion-col"><h4>Physics Model Inputs</h4><ul><li>Torque &amp; Drag</li><li>Hydraulics</li><li>ECD</li><li>Hole Cleaning</li><li>Trajectory</li><li>Formation Properties</li></ul></div>
+        <div class="fusion-col"><h4>AI Model Inputs</h4><ul><li>Historical Stuck Pipe Cases</li><li>Real-time Sensor Trends</li><li>Pattern Recognition</li><li>Anomaly Detection</li></ul></div>
+        <div class="fusion-col"><h4>Combined Output</h4><ul><li>Risk Score</li><li>Likely Mechanism</li><li>Recommended Preventive Action</li><li>Confidence Level</li></ul></div>
+      </div>
+      <table class="rank-table" id="rankTable">
+        <thead><tr><th>Rank</th><th>Mechanism</th><th>Probability</th><th>Risk Level</th><th>Primary Trigger</th><th>Recommended Focus</th></tr></thead>
+        <tbody id="rankBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 3: RECOMMENDATIONS -->
+<section class="tab-panel" id="tab-recs">
+  <div class="ctrl-bar">
+    <button class="primary" id="btnPause">Pause Simulation</button>
+    <button id="btnResume" style="display:none">Resume Simulation</button>
+    <button id="btnReset">Reset Demo</button>
+    <label style="font-size:.72rem;color:var(--dim)">Speed:</label>
+    <select id="speedSel"><option value="0.5">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select>
+    <span style="font-size:.72rem;color:var(--dim);margin-left:auto">MD: <strong id="ctrlMd" style="color:var(--green2)">--</strong> ft</span>
+  </div>
+  <div class="active-panel" id="activeRecPanel">
+    <h3 id="activeRecTitle">--</h3>
+    <div class="reason" id="activeRecReason">--</div>
+    <span class="tag high" id="activeRecPrio">--</span>
+  </div>
+  <div id="recSections"></div>
+</section>
+
+<footer class="ftr">
+  <div class="ftr-l">
+    <span><span class="k">Well:</span> <span class="v">XYZ-123</span></span><span class="sep">|</span>
+    <span><span class="k">Rig:</span> <span class="v">Rig 27</span></span><span class="sep">|</span>
+    <span><span class="k">MD:</span> <span class="v" id="ftrMd">--</span></span><span class="sep">|</span>
+    <span><span class="k">TVD:</span> <span class="v" id="ftrTvd">--</span></span><span class="sep">|</span>
+    <span><span class="k">Bit Depth:</span> <span class="v" id="ftrBit">--</span></span><span class="sep">|</span>
+    <span><span class="k">Section:</span> <span class="v">8.5"</span></span><span class="sep">|</span>
+    <span><span class="k">Operation:</span> <span class="v" id="ftrOp">--</span></span><span class="sep">|</span>
+    <span><span class="k">Formation:</span> <span class="v" id="ftrForm">--</span></span><span class="sep">|</span>
+    <span><span class="k">Dominant Risk:</span> <span class="v" id="ftrRisk">--</span></span>
+  </div>
+  <div class="ftr-r">
+    <span class="dot" style="width:6px;height:6px"></span><span class="k">Connection:</span> <span class="v ok">Real-time</span><span class="sep">|</span>
+    <span class="v ok" id="ftrStatus">All Systems Normal</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+const MECHS=['Differential Sticking','Pack-off / Bridging','Mechanical Sticking','Key Seating','Wellbore Instability','Cuttings Bed Accumulation'];
+const FORMATIONS=[
+  {name:'Stable Sandstone',start:12000,end:12250,risk:'low',riskBase:15,dominant:'Cuttings Bed Accumulation',concern:'Normal drilling',color:'#00e676'},
+  {name:'Reactive Shale',start:12250,end:12550,risk:'moderate',riskBase:38,dominant:'Wellbore Instability',concern:'Mechanical sticking / tight hole',color:'#ffc107'},
+  {name:'Depleted Sand',start:12550,end:12850,risk:'high',riskBase:62,dominant:'Differential Sticking',concern:'Differential sticking',color:'#ff5252'},
+  {name:'Interbedded Shale/Sand',start:12850,end:13150,risk:'moderate',riskBase:48,dominant:'Pack-off / Bridging',concern:'Pack-off / hole cleaning',color:'#ffc107'},
+  {name:'Faulted Zone',start:13150,end:13350,risk:'high',riskBase:58,dominant:'Mechanical Sticking',concern:'Mechanical sticking / ledges',color:'#ff5252'},
+  {name:'Clean Sand',start:13350,end:13500,risk:'low',riskBase:12,dominant:'Cuttings Bed Accumulation',concern:'Stable drilling',color:'#00e676'}
+];
+const ALERTS=['Hole Cleaning Efficiency','Hydraulics','Differential Pressure','Torque & Drag','Vibrations','Cuttings Bed Risk','Overpull Risk','ECD Window'];
+const PARAMS=['WOB','RPM','Torque','Hookload','ROP','SPP','ECD','Flow In','Flow Out','Standpipe Pressure','Drag','Pump Rate'];
+const UNITS={WOB:'klbf',RPM:'rpm',Torque:'klbf-ft',Hookload:'klbf',ROP:'ft/hr',SPP:'psi',ECD:'ppg','Flow In':'gpm','Flow Out':'gpm','Standpipe Pressure':'psi',Drag:'klbf','Pump Rate':'spm'};
+
+const REC_DB={
+  'Differential Sticking':[
+    {t:'Minimize stationary time',d:'Avoid prolonged static contact in permeable zones.',p:'High',why:'Differential pressure increases adhesion risk.',s:'Suggested'},
+    {t:'Rotate and reciprocate pipe',d:'Maintain pipe movement to break filter cake.',p:'High',why:'Movement reduces differential sticking tendency.',s:'In Progress'},
+    {t:'Reduce WOB temporarily',d:'Lower compressive force against wellbore wall.',p:'Medium',why:'Less side force reduces sticking potential.',s:'Suggested'},
+    {t:'Review mud weight and overbalance',d:'Check overbalance vs pore pressure.',p:'High',why:'Excess overbalance drives differential sticking.',s:'Monitoring'},
+    {t:'Spot freeing agent if stuck tendency increases',d:'Prepare contingency spotting fluid.',p:'Medium',why:'Early intervention prevents full stuck pipe.',s:'Suggested'},
+    {t:'Avoid prolonged connection time in permeable zones',d:'Minimize static time during connections.',p:'Critical',why:'Static time is primary differential sticking trigger.',s:'Suggested'}
+  ],
+  'Pack-off / Bridging':[
+    {t:'Increase circulation rate',d:'Boost annular velocity for cuttings transport.',p:'High',why:'Higher flow improves hole cleaning.',s:'Suggested'},
+    {t:'Circulate bottoms up',d:'Clean annulus before continuing.',p:'High',why:'Removes accumulated cuttings beds.',s:'In Progress'},
+    {t:'Pump high-viscosity sweep',d:'Displace cuttings with viscous pill.',p:'Medium',why:'Sweeps mobilize stationary cuttings.',s:'Suggested'},
+    {t:'Reduce ROP',d:'Lower penetration rate to match cleaning capacity.',p:'Medium',why:'Prevents cuttings overload.',s:'Monitoring'},
+    {t:'Monitor SPP and flow out',d:'Watch for blockage signatures.',p:'High',why:'SPP rise with flow out drop indicates pack-off.',s:'In Progress'},
+    {t:'Ream carefully through tight intervals',d:'Controlled reaming to clear restrictions.',p:'Medium',why:'Clears partial bridges before they worsen.',s:'Suggested'}
+  ],
+  'Mechanical Sticking':[
+    {t:'Reduce aggressive drilling parameters',d:'Lower WOB and RPM through trouble zone.',p:'Medium',why:'Reduces BHA/wellbore interaction forces.',s:'Suggested'},
+    {t:'Ream tight spots',d:'Work through ledges with controlled reaming.',p:'High',why:'Ledges are primary mechanical sticking cause.',s:'In Progress'},
+    {t:'Monitor torque spikes',d:'Watch for sudden torque increases.',p:'High',why:'Torque spikes indicate tight hole contact.',s:'Monitoring'},
+    {t:'Adjust BHA handling practices',d:'Review stabilization and BHA design.',p:'Low',why:'Proper stabilization reduces contact points.',s:'Suggested'},
+    {t:'Reduce sudden RPM changes',d:'Smooth RPM transitions.',p:'Medium',why:'Sudden changes aggravate tight hole.',s:'Suggested'},
+    {t:'Slow down through ledges or faulted intervals',d:'Reduce ROP in faulted zones.',p:'High',why:'Faulted zones have irregular geometry.',s:'Suggested'}
+  ],
+  'Key Seating':[
+    {t:'Avoid high tension rotation',d:'Limit tension while rotating through doglegs.',p:'High',why:'High tension + rotation causes key seating.',s:'Suggested'},
+    {t:'Minimize rotation while pulling through dogleg',d:'Pull slowly through high-DLS intervals.',p:'Medium',why:'Reduces side force on pipe.',s:'Monitoring'},
+    {t:'Backream cautiously',d:'Controlled backreaming through doglegs.',p:'Medium',why:'Prevents pipe cutting into wellbore wall.',s:'Suggested'},
+    {t:'Review trajectory/dogleg severity',d:'Check DLS in current interval.',p:'Low',why:'High DLS is root cause of key seating.',s:'Suggested'},
+    {t:'Reduce side force exposure',d:'Optimize WOB and trajectory.',p:'Medium',why:'Side force drives pipe into wall.',s:'Suggested'},
+    {t:'Consider preventive reaming strategy',d:'Ream before POOH through doglegs.',p:'Low',why:'Proactive reaming prevents key seats.',s:'Suggested'}
+  ],
+  'Wellbore Instability':[
+    {t:'Condition mud properties',d:'Optimize inhibition and rheology.',p:'High',why:'Proper mud inhibits reactive shale.',s:'In Progress'},
+    {t:'Maintain stable mud weight',d:'Keep MW in safe window.',p:'High',why:'MW imbalance causes instability.',s:'Monitoring'},
+    {t:'Reduce open-hole exposure time',d:'Minimize time in unstable zones.',p:'Medium',why:'Time-dependent deterioration worsens hole.',s:'Suggested'},
+    {t:'Monitor cavings at shakers',d:'Watch for formation cavings.',p:'High',why:'Cavings indicate borehole collapse.',s:'In Progress'},
+    {t:'Avoid swab/surge effects',d:'Control tripping speeds.',p:'Medium',why:'Pressure transients destabilize hole.',s:'Suggested'},
+    {t:'Use inhibition strategy for reactive shale',d:'Apply chemical inhibition program.',p:'High',why:'Reactive shale swells without inhibition.',s:'Suggested'}
+  ],
+  'Cuttings Bed Accumulation':[
+    {t:'Increase RPM',d:'Boost rotary speed for cuttings lifting.',p:'Medium',why:'Higher RPM improves cuttings transport.',s:'Suggested'},
+    {t:'Increase flow rate',d:'Raise annular velocity.',p:'High',why:'Low AV allows cuttings beds to form.',s:'In Progress'},
+    {t:'Pump sweeps',d:'Periodic high-viscosity sweeps.',p:'Medium',why:'Sweeps clean cuttings beds.',s:'Suggested'},
+    {t:'Reduce ROP temporarily',d:'Match drilling rate to cleaning capacity.',p:'Medium',why:'High ROP overloads cleaning system.',s:'Monitoring'},
+    {t:'Rotate while circulating',d:'Maintain rotation during circulation.',p:'Low',why:'Rotation agitates cuttings beds.',s:'Suggested'},
+    {t:'Improve hole cleaning before tripping',d:'Circulate bottoms up before POOH.',p:'High',why:'Clean hole prevents pack-off on trip.',s:'Suggested'}
+  ]
+};
+
+const RA_INFO={
+  'Differential Sticking':{indicators:['High differential pressure','Low pipe movement','Increasing drag','Stable torque with high overpull','Long stationary time'],expl:'The model detects conditions where the drillstring may be pressed against a permeable zone due to differential pressure.'},
+  'Pack-off / Bridging':{indicators:['Rising standpipe pressure','Reduced flow out','Poor hole cleaning','Increasing ECD','High cuttings load'],expl:'The model detects signs of annular blockage caused by cuttings accumulation or formation collapse.'},
+  'Mechanical Sticking':{indicators:['Erratic torque','Tight hole','Ledges','BHA contact','Sudden hookload fluctuations'],expl:'The model detects potential physical obstruction, ledges, tight spots, or BHA interaction with the wellbore.'},
+  'Key Seating':{indicators:['High dogleg severity','Tension while rotating','Repeated drag at same depth','Difficulty pulling out of hole'],expl:'The model detects risk of the pipe cutting into the wellbore wall in high-dogleg intervals.'},
+  'Wellbore Instability':{indicators:['Reactive shale','Cavings','Tight hole','Mud weight imbalance','Time-dependent hole deterioration'],expl:'The model detects borehole collapse or swelling risk due to unstable formations.'},
+  'Cuttings Bed Accumulation':{indicators:['Low annular velocity','Low RPM','High inclination effect','Increasing drag','Poor hole cleaning efficiency'],expl:'The model detects insufficient cuttings transport that may form a bed and restrict pipe movement.'}
+};
+
+const ACTIVE_REC={
+  'Differential Sticking':{title:'Minimize stationary time and maintain rotation',reason:'Bit is drilling through depleted sand with elevated differential sticking probability.',prio:'High'},
+  'Pack-off / Bridging':{title:'Increase flow rate and circulate bottoms up',reason:'Flow out is decreasing while SPP and ECD are increasing.',prio:'High'},
+  'Mechanical Sticking':{title:'Ream through tight interval and monitor torque spikes',reason:'Erratic torque and hookload indicate possible tight hole or ledges.',prio:'High'},
+  'Key Seating':{title:'Avoid high tension rotation through dogleg',reason:'Trajectory shows elevated dogleg severity in current interval.',prio:'Medium'},
+  'Wellbore Instability':{title:'Condition mud and monitor cavings at shakers',reason:'Reactive shale interval with signs of borehole deterioration.',prio:'High'},
+  'Cuttings Bed Accumulation':{title:'Increase RPM and flow rate — sweep hole',reason:'Hole cleaning efficiency declining with elevated cuttings bed risk.',prio:'Medium'}
+};
+
+const TRIGGERS={'Differential Sticking':'High ΔP / permeable zone','Pack-off / Bridging':'SPP rise / flow out drop','Mechanical Sticking':'Erratic torque / ledges','Key Seating':'High DLS / side force','Wellbore Instability':'Reactive shale / cavings','Cuttings Bed Accumulation':'Low AV / poor cleaning'};
+const FOCUS={'Differential Sticking':'Minimize static time','Pack-off / Bridging':'Improve hole cleaning','Mechanical Sticking':'Ream tight spots','Key Seating':'Manage dogleg exposure','Wellbore Instability':'Stabilize borehole','Cuttings Bed Accumulation':'Increase circulation'};
+
+let state={
+  md:12000,tvd:11850,bitDepth:11985,speed:1,paused:false,
+  risk:20,prevRisk:20,riskHist:[],chartHist:[],
+  mechProbs:{},params:{},sparkHist:{},mechTrends:{},
+  tick:0,operation:'Drilling'
+};
+
+MECHS.forEach(m=>{state.mechProbs[m]=10;state.mechTrends[m]=[];state.sparkHist[m]=[]});
+PARAMS.forEach(p=>{state.params[p]=0;state.sparkHist[p]=[]});
+
+function lerp(a,b,t){return a+(b-a)*t}
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+function rnd(a,b){return a+Math.random()*(b-a)}
+function noise(amp){return (Math.random()-.5)*amp}
+
+function getFormation(md){
+  for(const f of FORMATIONS) if(md>=f.start&&md<f.end) return f;
+  return FORMATIONS[FORMATIONS.length-1];
+}
+
+function riskLabel(r){return r<=30?'LOW RISK':r<=60?'MODERATE RISK':'HIGH RISK'}
+function riskColor(r){return r<=30?'#00e676':r<=60?'#ffc107':'#ff5252'}
+function riskLevel(r){return r<=30?'Low':r<=60?'Moderate':'High'}
+
+function calcMechProbs(form){
+  const p={};
+  MECHS.forEach(m=>p[m]=5+Math.random()*8);
+  p[form.dominant]=40+rnd(15,30);
+  if(form.risk==='high') p[form.dominant]+=10;
+  if(form.risk==='low') p[form.dominant]=Math.max(p[form.dominant]-15,10);
+  const secondary={
+    'Differential Sticking':'Pack-off / Bridging',
+    'Pack-off / Bridging':'Cuttings Bed Accumulation',
+    'Mechanical Sticking':'Wellbore Instability',
+    'Wellbore Instability':'Mechanical Sticking',
+    'Cuttings Bed Accumulation':'Pack-off / Bridging',
+    'Key Seating':'Mechanical Sticking'
+  };
+  if(secondary[form.dominant]) p[secondary[form.dominant]]+=rnd(8,18);
+  const sum=Object.values(p).reduce((a,b)=>a+b,0);
+  MECHS.forEach(m=>p[m]=Math.round(p[m]/sum*100));
+  let diff=100-MECHS.reduce((s,m)=>s+p[m],0);
+  p[form.dominant]+=diff;
+  return p;
+}
+
+function updateParams(form,domMech){
+  const b={
+    WOB:32,RPM:105,Torque:18,Hookload:215,ROP:45,SPP:2850,ECD:10.6,
+    'Flow In':550,'Flow Out':538,'Standpipe Pressure':2850,Drag:12,'Pump Rate':95
+  };
+  const p={...b};
+  const r=form.riskBase/100;
+  if(domMech==='Differential Sticking'){
+    p.Drag+=15+r*20+noise(3);p.Torque+=2+noise(1);p.ROP=Math.max(20,45-r*25+noise(5));
+    p.Hookload+=10+r*15;p.WOB=28+noise(2);
+  }else if(domMech==='Pack-off / Bridging'){
+    p.SPP+=100+r*200+noise(30);p['Standpipe Pressure']=p.SPP;
+    p['Flow Out']=Math.max(480,538-r*60+noise(10));p.ECD+=0.3+r*0.8+noise(0.1);p.ROP=Math.max(15,40-r*20+noise(4));
+  }else if(domMech==='Mechanical Sticking'){
+    p.Torque+=noise(8);p.Hookload+=noise(15);p.RPM+=noise(10);p.ROP=35+noise(8);
+  }else if(domMech==='Wellbore Instability'){
+    p.Torque+=5+r*8+noise(3);p.ECD+=0.2+r*0.4;p.Hookload+=5+noise(5);p.ROP=38-r*10+noise(3);
+  }else if(domMech==='Cuttings Bed Accumulation'){
+    p.Drag+=5+r*10;p['Flow Out']-=r*15+noise(5);p.ROP=42+noise(3);
+  }else{
+    p.WOB+=noise(2);p.Torque+=noise(2);p.ROP=44+noise(3);
+  }
+  PARAMS.forEach(k=>{
+    const prev=state.params[k]||p[k];
+    state.params[k]=lerp(prev,p[k],.3)+noise(k==='Torque'||k==='Hookload'?0.5:0.2);
+    state.sparkHist[k].push(state.params[k]);
+    if(state.sparkHist[k].length>20) state.sparkHist[k].shift();
+  });
+}
+
+function getAlerts(form,risk){
+  const statuses={};
+  const dom=form.dominant;
+  ALERTS.forEach(a=>{
+    if(a==='Differential Pressure') statuses[a]=dom==='Differential Sticking'?(risk>50?'Critical':'Rising'):'Normal';
+    else if(a==='Cuttings Bed Risk') statuses[a]=dom==='Cuttings Bed Accumulation'?(risk>40?'Caution':'Rising'):'Good';
+    else if(a==='Overpull Risk') statuses[a]=dom==='Differential Sticking'?'Rising':'Normal';
+    else if(a==='ECD Window') statuses[a]=dom==='Pack-off / Bridging'?'Caution':'Normal';
+    else if(a==='Hole Cleaning Efficiency') statuses[a]=dom==='Pack-off / Bridging'?'Caution':'Good';
+    else if(a==='Hydraulics') statuses[a]=dom==='Pack-off / Bridging'&&risk>45?'Rising':'Normal';
+    else if(a==='Torque & Drag') statuses[a]=dom==='Mechanical Sticking'?(risk>50?'Critical':'Rising'):'Normal';
+    else if(a==='Vibrations') statuses[a]=dom==='Mechanical Sticking'?'Rising':'Normal';
+    else statuses[a]='Normal';
+  });
+  return statuses;
+}
+
+function alertClass(s){
+  if(s==='Good'||s==='Normal') return 'g';
+  if(s==='Rising'||s==='Caution') return 'y';
+  return 'r';
+}
+
+function tick(){
+  if(state.paused)return;
+  const ftPerTick=state.speed*1.2;
+  state.md+=ftPerTick;
+  if(state.md>=13500){state.md=12000;state.tick=0}
+  state.tvd=state.md-150+noise(2);
+  state.bitDepth=state.md-18+noise(1);
+  state.tick++;
+
+  const form=getFormation(state.md);
+  state.prevRisk=state.risk;
+  const target=form.riskBase+rnd(-8,12)+(Math.sin(state.tick*.15)*6);
+  state.risk=lerp(state.risk,clamp(target,10,95),.25);
+  state.riskHist.push(state.risk);
+  if(state.riskHist.length>20) state.riskHist.shift();
+  state.chartHist.push(state.risk);
+  if(state.chartHist.length>120) state.chartHist.shift();
+
+  state.mechProbs=calcMechProbs(form);
+  const domMech=MECHS.reduce((a,b)=>state.mechProbs[a]>=state.mechProbs[b]?a:b);
+  MECHS.forEach(m=>{
+    state.mechTrends[m].push(state.mechProbs[m]);
+    if(state.mechTrends[m].length>30) state.mechTrends[m].shift();
+  });
+  updateParams(form,domMech);
+  state.aiConf=clamp(Math.round(75+form.riskBase*.2+rnd(0,10)),75,95);
+  state.form=form;state.domMech=domMech;
+  state.alerts=getAlerts(form,state.risk);
+  state.operation=state.risk>70?'Caution Drilling':'Drilling';
+
+  render();
+}
+
+function renderSparkline(data,h,w,color){
+  if(!data.length)return'';
+  const mn=Math.min(...data),mx=Math.max(...data),rng=mx-mn||1;
+  const pts=data.map((v,i)=>((i/(data.length-1||1))*w).toFixed(1)+','+(h-((v-mn)/rng)*(h-4)-2).toFixed(1));
+  return'<polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="1.5" opacity=".7"/>';
+}
+
+function renderGauge(){
+  const r=state.risk,c=riskColor(r);
+  const arc=236,off=arc-(r/100)*arc;
+  document.getElementById('gaugeArc').setAttribute('stroke',c);
+  document.getElementById('gaugeArc').style.strokeDashoffset=off;
+  document.getElementById('gaugeVal').textContent=Math.round(r);
+  const lbl=document.getElementById('gaugeLbl');
+  lbl.textContent=riskLabel(r);lbl.setAttribute('fill',c);
+  const d=state.risk-state.prevRisk;
+  document.getElementById('riskTrend').textContent=Math.abs(d)<1?'Steady':d>0?'Increasing':'Decreasing';
+  document.getElementById('riskSpark').innerHTML=renderSparkline(state.riskHist,28,200,c);
+}
+
+function renderAlerts(){
+  const el=document.getElementById('alertList');
+  const now=new Date();
+  const t=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  el.innerHTML=ALERTS.map(a=>{
+    const s=state.alerts[a],cls=alertClass(s);
+    const blink=cls==='r'||s==='Critical'?' blink':'';
+    const sym=cls==='g'?'✓':cls==='y'?'!':'✕';
+    const sc=cls==='g'?'color:var(--green2)':cls==='y'?'color:var(--yellow)':'color:var(--red)';
+    return'<div class="al-row"><div class="al-ico '+cls+blink+'">'+sym+'</div><div class="al-n">'+a+'</div><div class="al-s" style="'+sc+'">'+s+'</div><div class="al-t">'+t+'</div></div>';
+  }).join('');
+}
+
+function getDsBadge(){
+  if(state.tick%150<8)return{type:'conn',label:'Connection'};
+  if(state.risk>65)return{type:'ream',label:'Reaming'};
+  if(state.params.RPM>100)return{type:'drill',label:'Drilling Ahead'};
+  return{type:'rotate',label:'Rotating'};
+}
+
+function renderDrillStringOverview(){
+  const badge=getDsBadge();
+  const el=document.getElementById('dsBadge');
+  el.className='ds-badge '+badge.type;
+  el.textContent=badge.label;
+  const wobCls=state.params.WOB>35?'warn':'ok';
+  const hlCls=state.params.Hookload>230?'warn':'ok';
+  const tqCls=state.params.Torque>25?'warn':'ok';
+  document.getElementById('dsStats').innerHTML=[
+    ['Current MD',state.md.toFixed(0)+' ft','ok'],
+    ['Bit Depth',state.bitDepth.toFixed(0)+' ft','ok'],
+    ['Hole Size','8.5 in','ok'],
+    ['Drill Pipe OD','5.0 in','ok'],
+    ['WOB',state.params.WOB.toFixed(1)+' klbf',wobCls],
+    ['Hookload',state.params.Hookload.toFixed(1)+' klbf',hlCls],
+    ['Torque',state.params.Torque.toFixed(1)+' klbf-ft',tqCls],
+    ['RPM',state.params.RPM.toFixed(0)+' rpm','ok'],
+    ['Operation',state.operation,state.risk>60?'warn':'ok']
+  ].map(([k,v,c])=>'<div><span class="k">'+k+'</span><span class="v '+c+'">'+v+'</span></div>').join('');
+  const pipeMv=badge.type==='conn'?'Static':badge.type==='rotate'?'Rotating':'Sliding';
+  const rotSt=badge.type==='conn'?'Paused':'Active';
+  const circ=badge.type==='conn'?'Reduced':'On';
+  document.getElementById('dsIndicators').innerHTML=
+    '<div><div class="k">Pipe Movement</div><div class="v">'+pipeMv+'</div></div>'+
+    '<div><div class="k">Rotation</div><div class="v">'+rotSt+'</div></div>'+
+    '<div><div class="k">Circulation</div><div class="v">'+circ+'</div></div>'+
+    '<div><div class="k">Bit Status</div><div class="v">'+(badge.type==='conn'?'Off Bottom':'On Bottom')+'</div></div>';
+  updateDrillStringOverview();
+}
+
+function updateDrillStringOverview(){
+  const badge=getDsBadge();
+  const cx=36;
+  let s='<defs>';
+  s+='<linearGradient id="dpSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#3a4a58"/><stop offset="25%" stop-color="#8a9aa8"/><stop offset="50%" stop-color="#b8c4d0"/><stop offset="75%" stop-color="#6a7a88"/><stop offset="100%" stop-color="#3a4a58"/></linearGradient>';
+  s+='<linearGradient id="dpJoint" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#2a3540"/><stop offset="50%" stop-color="#5a6878"/><stop offset="100%" stop-color="#2a3540"/></linearGradient>';
+  s+='<linearGradient id="hwdpG" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#4a3a30"/><stop offset="50%" stop-color="#8a7060"/><stop offset="100%" stop-color="#4a3a30"/></linearGradient>';
+  s+='<linearGradient id="bhaG" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#2a4050"/><stop offset="50%" stop-color="#4a6070"/><stop offset="100%" stop-color="#2a4050"/></linearGradient>';
+  s+='<linearGradient id="bitG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6a7a88"/><stop offset="100%" stop-color="#2a3540"/></linearGradient>';
+  s+='<filter id="dsGlow"><feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+  s+='</defs>';
+  s+='<rect x="0" y="0" width="72" height="260" fill="#0a0e14" rx="4"/>';
+  s+='<line x1="4" y1="0" x2="4" y2="260" stroke="#00e676" stroke-width=".5" opacity=".15"/>';
+  for(let y=8;y<155;y+=22){
+    s+='<rect x="'+(cx-7)+'" y="'+y+'" width="14" height="16" fill="url(#dpSteel)" stroke="#1a2838" stroke-width=".4"/>';
+    s+='<rect x="'+(cx-8)+'" y="'+(y+16)+'" width="16" height="5" fill="url(#dpJoint)" rx="1"/>';
+  }
+  s+='<text x="62" y="40" fill="#5a6a7e" font-size="5" transform="rotate(90 62 40)">DP</text>';
+  s+='<rect x="'+(cx-9)+'" y="155" width="18" height="38" fill="url(#hwdpG)" stroke="#3a3028" stroke-width=".5" rx="1"/>';
+  s+='<text x="62" y="175" fill="#5a6a7e" font-size="5" transform="rotate(90 62 175)">HWDP</text>';
+  s+='<ellipse cx="'+cx+'" cy="198" rx="12" ry="4" fill="#3a4a58" stroke="#4a5a68" stroke-width=".5"/>';
+  s+='<rect x="'+(cx-10)+'" y="200" width="20" height="28" fill="url(#bhaG)" stroke="#00e676" stroke-width=".6" rx="2" filter="url(#dsGlow)"/>';
+  s+='<rect x="'+(cx-6)+'" y="206" width="4" height="5" fill="#00e676" opacity=".7" rx=".5"/>';
+  s+='<rect x="'+(cx+2)+'" y="206" width="4" height="5" fill="#00e676" opacity=".7" rx=".5"/>';
+  s+='<rect x="'+(cx-6)+'" y="215" width="4" height="5" fill="#00e676" opacity=".7" rx=".5"/>';
+  s+='<rect x="'+(cx+2)+'" y="215" width="4" height="5" fill="#00e676" opacity=".7" rx=".5"/>';
+  s+='<text x="62" y="218" fill="#5a6a7e" font-size="5" transform="rotate(90 62 218)">BHA</text>';
+  s+='<path d="M'+(cx-11)+' 228 L'+(cx-14)+' 248 L'+(cx)+' 255 L'+(cx+14)+' 248 L'+(cx+11)+' 228 Z" fill="url(#bitG)" stroke="#ffc107" stroke-width=".8"/>';
+  s+='<path d="M'+(cx-8)+' 248 L'+(cx)+' 258 L'+(cx+8)+' 248" fill="#ffc107" opacity=".9"/>';
+  for(let i=-2;i<=2;i++) s+='<rect x="'+(cx+i*4-1)+'" y="246" width="2" height="5" fill="#e0e0e0" rx=".3"/>';
+  s+='<text x="62" y="250" fill="#5a6a7e" font-size="5" transform="rotate(90 62 250)">BIT</text>';
+  if(badge.type!=='conn'){
+    s+='<circle cx="'+cx+'" cy="252" r="3" fill="#00e676" opacity=".5"><animate attributeName="opacity" values=".3;.8;.3" dur="1.2s" repeatCount="indefinite"/></circle>';
+  }
+  document.getElementById('bhaSvg').innerHTML=s;
+}
+
+function renderWell(){
+  const svg=document.getElementById('wellSvg');
+  const viewStart=state.md-400,viewEnd=state.md+200,viewRange=viewEnd-viewStart;
+  const h=380,W=520,wellX=240,wellW=40;
+  function d2y(d){return 30+((d-viewStart)/viewRange)*(h-60)}
+  let s='<defs><pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#141c26"/><circle cx="4" cy="4" r="1" fill="#1e2834" opacity=".5"/></pattern>';
+  s+='<linearGradient id="pipeG" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#4a6070"/><stop offset="50%" stop-color="#7a90a0"/><stop offset="100%" stop-color="#4a6070"/></linearGradient></defs>';
+  s+='<rect x="50" y="20" width="'+(W-70)+'" height="'+(h-40)+'" fill="url(#rock)" rx="4"/>';
+  FORMATIONS.forEach(f=>{
+    const y1=d2y(Math.max(f.start,viewStart)),y2=d2y(Math.min(f.end,viewEnd));
+    if(y2<20||y1>h-20)return;
+    const col=f.risk==='high'?'rgba(255,82,82,.22)':f.risk==='moderate'?'rgba(255,193,7,.18)':'rgba(0,230,118,.08)';
+    const active=state.md>=f.start&&state.md<f.end;
+    s+='<rect x="50" y="'+y1+'" width="'+(W-70)+'" height="'+(y2-y1)+'" fill="'+col+'" stroke="'+(active?f.color:'transparent')+'" stroke-width="'+(active?2:0)+'"/>';
+    if(active){
+      s+='<rect x="50" y="'+y1+'" width="'+(W-70)+'" height="'+(y2-y1)+'" fill="none" stroke="'+f.color+'" stroke-width="1.5" opacity=".6"><animate attributeName="opacity" values=".6;.3;.6" dur="2s" repeatCount="indefinite"/></rect>';
+    }
+  });
+  const steps=6;
+  for(let i=0;i<=steps;i++){
+    const d=viewStart+(viewRange/steps)*i;
+    const y=d2y(d);
+    s+='<text x="42" y="'+(y+3)+'" text-anchor="end" fill="#5a6a7e" font-size="8">'+Math.round(d).toLocaleString()+'</text>';
+    s+='<line x1="46" y1="'+y+'" x2="50" y2="'+y+'" stroke="#353d4a" stroke-width=".5"/>';
+  }
+  const topY=d2y(viewStart),botY=d2y(state.bitDepth);
+  s+='<rect x="'+wellX+'" y="'+topY+'" width="'+wellW+'" height="'+(botY-topY)+'" fill="#080c12" stroke="#252b36"/>';
+  s+='<rect x="'+(wellX+10)+'" y="'+topY+'" width="20" height="'+(botY-topY)+'" fill="url(#pipeG)"/>';
+  const bitY=botY;
+  s+='<rect x="'+(wellX+4)+'" y="'+(bitY-25)+'" width="'+(wellW-8)+'" height="22" fill="#2a4050" stroke="#00e676" rx="2"/>';
+  s+='<polygon points="'+(wellX+wellW/2)+','+(bitY+8)+' '+(wellX+8)+','+(bitY-2)+' '+(wellX+wellW-8)+','+(bitY-2)+'" fill="#ffc107"><animate attributeName="opacity" values="1;.7;1" dur="1.5s" repeatCount="indefinite"/></polygon>';
+  if(state.form){
+    const fy1=d2y(state.form.start),fy2=d2y(state.form.end);
+    s+='<line x1="'+(wellX+wellW+15)+'" y1="'+((fy1+fy2)/2)+'" x2="'+(W-10)+'" y2="'+((fy1+fy2)/2)+'" stroke="'+state.form.color+'" stroke-width="1" stroke-dasharray="3,2"/>';
+    s+='<rect x="'+(W-155)+'" y="'+((fy1+fy2)/2-14)+'" width="145" height="28" rx="4" fill="rgba(10,14,20,.92)" stroke="'+state.form.color+'"/>';
+    s+='<text x="'+(W-148)+'" y="'+((fy1+fy2)/2-2)+'" fill="'+state.form.color+'" font-size="7" font-weight="700">'+state.form.name+'</text>';
+    s+='<text x="'+(W-148)+'" y="'+((fy1+fy2)/2+9)+'" fill="#8b9cb3" font-size="6.5">'+state.form.concern+'</text>';
+  }
+  svg.innerHTML=s;
+  document.getElementById('schInfo').innerHTML=[
+    ['Current Formation',state.form.name],['Active Risk Zone',riskLevel(state.risk)+' — '+state.form.concern],
+    ['Dominant Mechanism',state.domMech],['MD',state.md.toFixed(0)+' ft'],
+    ['TVD',state.tvd.toFixed(0)+' ft'],['Hole Section','8.5"']
+  ].map(([k,v])=>'<div><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('');
+}
+
+function renderChart(){
+  const svg=document.getElementById('riskChart');
+  const data=state.chartHist,W=500,H=140,pad=35;
+  if(data.length<2){svg.innerHTML='';return}
+  const mn=0,mx=100;
+  const pts=data.map((v,i)=>{
+    const x=pad+(i/(data.length-1))*(W-pad-10);
+    const y=H-15-((v-mn)/(mx-mn))*(H-30);
+    return[x,y];
+  });
+  const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const area=line+' L'+pts[pts.length-1][0].toFixed(1)+','+(H-15)+' L'+pts[0][0].toFixed(1)+','+(H-15)+' Z';
+  const c=riskColor(state.risk);
+  let s='<rect x="'+pad+'" y="15" width="'+(W-pad-10)+'" height="35" fill="rgba(0,230,118,.04)"/>';
+  s+='<rect x="'+pad+'" y="50" width="'+(W-pad-10)+'" height="35" fill="rgba(255,193,7,.04)"/>';
+  s+='<rect x="'+pad+'" y="85" width="'+(W-pad-10)+'" height="35" fill="rgba(255,82,82,.04)"/>';
+  s+='<line x1="'+pad+'" y1="50" x2="'+(W-10)+'" y2="50" stroke="#252b36" stroke-dasharray="3,3"/>';
+  s+='<line x1="'+pad+'" y1="85" x2="'+(W-10)+'" y2="85" stroke="#252b36" stroke-dasharray="3,3"/>';
+  s+='<text x="2" y="30" fill="#5a6a7e" font-size="7">Low</text><text x="2" y="55" fill="#5a6a7e" font-size="7">Mod</text><text x="2" y="90" fill="#5a6a7e" font-size="7">High</text>';
+  s+='<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="'+c+'" stop-opacity=".4"/><stop offset="100%" stop-color="'+c+'" stop-opacity="0"/></linearGradient></defs>';
+  s+='<path d="'+area+'" fill="url(#ag)"/>';
+  s+='<path d="'+line+'" fill="none" stroke="'+c+'" stroke-width="2"/>';
+  svg.innerHTML=s;
+}
+
+function renderParams(){
+  const g=document.getElementById('paramGrid');
+  g.innerHTML=PARAMS.map(p=>{
+    const v=state.params[p],u=UNITS[p]||'';
+    const sp=renderSparkline(state.sparkHist[p],16,80,'#00e676');
+    return'<div class="pc"><div class="pl">'+p+'</div><div class="pv">'+v.toFixed(p==='ECD'?1:0)+'</div><div class="pu">'+u+'</div><svg class="spark" viewBox="0 0 80 16" preserveAspectRatio="none">'+sp+'</svg></div>';
+  }).join('');
+}
+
+function renderDiagnosis(){
+  document.getElementById('aiConf').textContent=state.aiConf;
+  document.getElementById('domMech').textContent=state.domMech;
+  const sorted=MECHS.map(m=>({m,p:state.mechProbs[m]})).sort((a,b)=>b.p-a.p);
+  document.getElementById('mechRanks').innerHTML=sorted.map(({m,p})=>{
+    const c=m===state.domMech?'#00e676':p>20?'#ffc107':'#5a6a7e';
+    return'<div class="rank-row"><span class="rank-n">'+m+'</span><div class="rank-bar"><i style="width:'+p+'%;background:'+c+'"></i></div><span class="rank-p">'+p+'%</span></div>';
+  }).join('');
+  const top=sorted[0].p,circ=2*Math.PI*28,off=circ-(top/100)*circ;
+  document.getElementById('probDonut').innerHTML='<circle cx="36" cy="36" r="28" fill="none" stroke="#252b36" stroke-width="6"/><circle cx="36" cy="36" r="28" fill="none" stroke="#00e676" stroke-width="6" stroke-dasharray="'+circ+'" stroke-dashoffset="'+off+'" transform="rotate(-90 36 36)"/><text x="36" y="40" text-anchor="middle" fill="#f0f4f8" font-size="14" font-weight="800">'+top+'%</text>';
+}
+
+function renderTopRecs(){
+  const recs=REC_DB[state.domMech]||[];
+  document.getElementById('topRecs').innerHTML=recs.slice(0,3).map(r=>'<div class="rc"><strong>'+r.t+'</strong><span>'+r.d+'</span></div>').join('');
+}
+
+function renderRA(){
+  const el=document.getElementById('raCards');
+  el.innerHTML=MECHS.map(m=>{
+    const p=state.mechProbs[m],rl=riskLevel(p>40?p:p*1.5),rc=p>50?'#ff5252':p>25?'#ffc107':'#00e676';
+    const info=RA_INFO[m];
+    const trend=state.mechTrends[m];
+    const sp=renderSparkline(trend,50,200,rc);
+    return'<div class="card mech-card"><div class="ch"><span class="ct">'+m+'</span><span class="risk-badge" style="background:'+rc+'22;color:'+rc+'">'+rl+'</span></div><div class="cb"><div class="prob" style="color:'+rc+'">'+p+'%</div><div style="font-size:.65rem;color:var(--dim)">Current Probability</div><ul>'+info.indicators.map(i=>'<li>'+i+'</li>').join('')+'</ul><div class="expl">"'+info.expl+'"</div><svg class="mini-chart" viewBox="0 0 200 50" preserveAspectRatio="none">'+sp+'</svg></div></div>';
+  }).join('');
+  const sorted=MECHS.map(m=>({m,p:state.mechProbs[m]})).sort((a,b)=>b.p-a.p);
+  document.getElementById('rankBody').innerHTML=sorted.map((s,i)=>'<tr><td>'+(i+1)+'</td><td>'+s.m+'</td><td><strong style="color:'+riskColor(s.p)+'">'+s.p+'%</strong></td><td>'+riskLevel(s.p)+'</td><td>'+TRIGGERS[s.m]+'</td><td>'+FOCUS[s.m]+'</td></tr>').join('');
+}
+
+function renderRecTab(){
+  const ar=ACTIVE_REC[state.domMech]||ACTIVE_REC['Differential Sticking'];
+  document.getElementById('activeRecTitle').textContent='Active Recommendation: "'+ar.title+'"';
+  document.getElementById('activeRecReason').textContent='Reason: '+ar.reason;
+  const pr=document.getElementById('activeRecPrio');
+  pr.textContent='Priority: '+ar.prio;
+  pr.className='tag '+(ar.prio==='Critical'?'crit':ar.prio==='High'?'high':'med');
+  document.getElementById('recSections').innerHTML=MECHS.map(m=>{
+    const recs=REC_DB[m]||[];
+    return'<div class="rec-section"><h3>'+m+' Recommendations</h3><div class="rec-grid">'+recs.map(r=>{
+      const pc=r.p==='Critical'?'crit':r.p==='High'?'high':r.p==='Medium'?'med':'low';
+      const highlight=m===state.domMech?' style="border-color:var(--green)"':'';
+      return'<div class="rec-card"'+highlight+'><h4>'+r.t+'</h4><p>'+r.d+'</p><div class="why">Why: '+r.why+'</div><div class="rec-meta"><span class="tag '+pc+'">'+r.p+'</span><span class="tag stat">'+r.s+'</span></div></div>';
+    }).join('')+'</div></div>';
+  }).join('');
+}
+
+function renderFooter(){
+  document.getElementById('ftrMd').textContent=state.md.toFixed(0)+' ft';
+  document.getElementById('ftrTvd').textContent=state.tvd.toFixed(0)+' ft';
+  document.getElementById('ftrBit').textContent=state.bitDepth.toFixed(0)+' ft';
+  document.getElementById('ftrOp').textContent=state.operation;
+  document.getElementById('ftrForm').textContent=state.form?state.form.name:'--';
+  document.getElementById('ftrRisk').textContent=state.domMech||'--';
+  document.getElementById('ftrStatus').textContent=state.risk>70?'Elevated Risk — Monitor':'All Systems Normal';
+  document.getElementById('ftrStatus').style.color=state.risk>70?'var(--yellow)':'var(--green2)';
+  document.getElementById('ctrlMd').textContent=state.md.toFixed(0);
+}
+
+function render(){
+  renderGauge();renderAlerts();renderDrillStringOverview();renderWell();renderChart();
+  renderParams();renderDiagnosis();renderTopRecs();
+  renderRA();renderRecTab();renderFooter();
+}
+
+function initClock(){
+  function upd(){
+    const n=new Date();
+    document.getElementById('clkT').textContent=n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    document.getElementById('clkD').textContent=n.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+  }
+  upd();setInterval(upd,1000);
+}
+
+document.getElementById('mainNav').addEventListener('click',e=>{
+  const btn=e.target.closest('.nav-btn');
+  if(!btn)return;
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+});
+
+document.getElementById('btnPause').onclick=()=>{state.paused=true;document.getElementById('btnPause').style.display='none';document.getElementById('btnResume').style.display='';};
+document.getElementById('btnResume').onclick=()=>{state.paused=false;document.getElementById('btnResume').style.display='none';document.getElementById('btnPause').style.display='';};
+document.getElementById('btnReset').onclick=()=>{
+  state.md=12000;state.tvd=11850;state.bitDepth=11985;state.risk=20;state.prevRisk=20;
+  state.riskHist=[];state.chartHist=[];state.tick=0;
+  MECHS.forEach(m=>{state.mechTrends[m]=[]});
+  PARAMS.forEach(p=>{state.sparkHist[p]=[]});
+  render();
+};
+document.getElementById('speedSel').onchange=e=>{state.speed=parseFloat(e.target.value)};
+
+renderDrillStringOverview();
+initClock();
+for(let i=0;i<15;i++) tick();
+setInterval(tick,1000);
+})();
+</script>
+</body>
+</html>
